@@ -1,5 +1,7 @@
 # Contextual Retrieval 개선본
 
+[Anthropic의 Contextual Retrieval 연구](https://www.anthropic.com/research/contextual-retrieval)를 바탕으로 작성한 독립 구현입니다. Anthropic 공식 배포판이 아닙니다.
+
 Python 3.10+. PDF 입력은 `pdfplumber`와 `pypdf`가 필요합니다. EPUB 텍스트 추출은 표준 라이브러리만 사용합니다.
 
 ```sh
