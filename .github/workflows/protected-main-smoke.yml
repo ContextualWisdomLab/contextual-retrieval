@@ -1,0 +1,44 @@
+name: Protected main retrieval smoke
+'on':
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contextual-retrieval-protected-main-smoke
+  cancel-in-progress: false
+
+jobs:
+  offline-smoke:
+    if: ${{ github.repository == 'ContextualWisdomLab/contextual-retrieval' && github.ref == 'refs/heads/main' && github.ref_protected && github.workflow_sha == github.sha && vars.RETRIEVAL_SMOKE_RUNNER_LABEL != '' && vars.RETRIEVAL_SMOKE_RUNNER_NAME != '' }}
+    runs-on: [self-hosted, linux, "${{ vars.RETRIEVAL_SMOKE_RUNNER_LABEL }}"]
+    timeout-minutes: 5
+    steps:
+      - name: Require the designated existing runner
+        shell: bash
+        env:
+          EXPECTED_RUNNER: ${{ vars.RETRIEVAL_SMOKE_RUNNER_NAME }}
+        run: test -n "$EXPECTED_RUNNER" && test "$RUNNER_NAME" = "$EXPECTED_RUNNER"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Run local retrieval checks without provider calls
+        shell: bash
+        run: |
+          python3 -B - <<'PY'
+          import socket
+          import unittest
+          from unittest.mock import patch
+
+          deny = AssertionError("Unexpected network connection in offline smoke")
+          with patch.object(socket.socket, "connect", side_effect=deny), \
+               patch.object(socket.socket, "connect_ex", side_effect=deny), \
+               patch.object(socket, "create_connection", side_effect=deny), \
+               patch.object(socket, "getaddrinfo", side_effect=deny):
+              suite = unittest.defaultTestLoader.loadTestsFromName("test_contextual_retrieval")
+              if suite.countTestCases() == 0:
+                  raise SystemExit("No retrieval checks discovered")
+              result = unittest.TextTestRunner(verbosity=2).run(suite)
+              raise SystemExit(0 if result.wasSuccessful() else 1)
+          PY
